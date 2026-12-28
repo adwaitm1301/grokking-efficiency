@@ -48,7 +48,7 @@ gives no magnitudes).
 |---|---|---|
 | Short runs | 500 epochs: baseline, Orthograd from 50, literal constants | paper's 50/100/150 schedule |
 | Long runs | 20,000 epochs: baseline, Orthograd from a random epoch in [5000, 20000] | paper; drawn per seed and precision |
-| float16 | GPU only (`notebooks/colab.ipynb`); eps 1e-7, projection done in float32 | about 2 s per epoch on my CPU; 1e-25 is zero in float16 |
+| float16 | GPU only (`notebooks/colab.ipynb`); network in float16, AdamW state in a float32 master copy (pure float16 AdamW diverges: squared gradients underflow) | about 2 s per epoch on my CPU |
 | CPU settings | 2 threads, denormals flushed to zero | fastest on my laptop |
 
 ## Energy

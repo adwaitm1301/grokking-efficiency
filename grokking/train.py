@@ -35,9 +35,10 @@ def train(epochs, seed=0, lr=1e-3, sampled=None, out=None, ortho_start=None, bit
     wtr = wtr.to(dtype)
     model = make_mlp().to(device=device, dtype=dtype)
     params = list(model.parameters())
-    # 1e-25 is zero in float16, which would give 0/0 updates
-    opt = torch.optim.AdamW(params, lr=lr, betas=(0.9, 0.99), eps=1e-7 if bits == 16 else 1e-25,
-                            weight_decay=0.0)
+    # float16: AdamW's squared gradients underflow to zero and the run blows up, so the
+    # optimizer keeps a float32 master copy (the usual mixed-precision arrangement)
+    master = [p.detach().float().clone() for p in params] if bits == 16 else params
+    opt = torch.optim.AdamW(master, lr=lr, betas=(0.9, 0.99), eps=1e-25, weight_decay=0.0)
     meter = get_meter(device)
 
     def sync():
@@ -49,13 +50,16 @@ def train(epochs, seed=0, lr=1e-3, sampled=None, out=None, ortho_start=None, bit
         use_ortho = ortho_start is not None and epoch >= ortho_start
         sync()
         before = meter.read()
-        opt.zero_grad()
         logits = model(xtr)
         loss = (torch.nn.functional.cross_entropy(logits, ytr, reduction="none") * wtr).sum()
         constant = sum(value for start, value in loss_constants if epoch >= start)
+        model.zero_grad()
         (loss + constant).backward()
+        if master is not params:
+            for m, p in zip(master, params):
+                m.grad = p.grad.float()
         if use_ortho:
-            orthogonalize_(params)
+            orthogonalize_(master)
         sync()
         spent = meter.read() - before
         # evaluate with the same weights as `logits`; its energy is not counted
@@ -64,6 +68,10 @@ def train(epochs, seed=0, lr=1e-3, sampled=None, out=None, ortho_start=None, bit
         sync()
         before = meter.read()
         opt.step()
+        if master is not params:
+            with torch.no_grad():
+                for m, p in zip(master, params):
+                    p.copy_(m)
         sync()
         spent += meter.read() - before
         rows.append([epoch, loss.item(), accuracy(logits, ytr, wtr), test_acc, spent, int(use_ortho)])
