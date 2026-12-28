@@ -32,3 +32,32 @@ mean loss and accuracy.
 
 **Split fraction.** The paper says 60/40. Prieto et al.'s main results use 40% for
 training. I follow the paper.
+
+## Orthograd
+
+The paper describes "injecting (adding) big constant values into the loss function" and
+also says the algorithm projects the gradient. These are different things. Adding a
+constant to the loss does not change any gradient (`tests/test_method.py` checks this),
+so on its own it cannot change training. Prieto et al.'s Orthograd is the projection: for
+each weight tensor, remove the gradient component along the weights, then rescale to the
+old norm (their code). I use that, switched on at a chosen epoch. The literal version is
+run too (`short_const_*`: 100, 1000 and 10000 added from epochs 50, 100 and 150; the paper
+gives no magnitudes).
+
+| Detail | My value | Why |
+|---|---|---|
+| Short runs | 500 epochs: baseline, Orthograd from 50, literal constants | paper's 50/100/150 schedule |
+| Long runs | 20,000 epochs: baseline, Orthograd from a random epoch in [5000, 20000] | paper; drawn per seed and precision |
+| float16 | GPU only (`notebooks/colab.ipynb`); eps 1e-7, projection done in float32 | about 2 s per epoch on my CPU; 1e-25 is zero in float16 |
+| CPU settings | 2 threads, denormals flushed to zero | fastest on my laptop |
+
+## Energy
+
+| Where | Source | Covers | Misses |
+|---|---|---|---|
+| My laptop (i7-1255U, Windows 11) | Windows "Energy Meter" counter (Intel RAPL) | CPU package, plus DRAM counter (reads 0 here) | RAM, disk, screen, power-supply loss |
+| Colab GPU | NVML total-energy counter | GPU board | CPU, RAM, cooling |
+
+Only the training step is counted (forward, backward, projection, update), not test
+evaluation. The counters include whatever else the machine is doing, so energy is noisy
+and not comparable between machines. The paper does not name its tool or hardware.
