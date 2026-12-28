@@ -39,9 +39,15 @@ def load():
     return runs
 
 
+def smooth(values, window=401):
+    """Running median. It removes the short loss spikes, whose recoveries look like gains."""
+    padded = np.pad(values, window // 2, mode="edge")
+    return np.median(np.lib.stride_tricks.sliding_window_view(padded, window), axis=1)
+
+
 def rise_after(eff, start):
-    """Largest relative climb of the efficiency curve from a low point, after `start`."""
-    tail = eff[start:]
+    """Largest relative climb of the smoothed efficiency curve from a low point, after `start`."""
+    tail = smooth(eff)[start:]
     return float((tail / np.minimum.accumulate(tail)).max() - 1)
 
 
@@ -56,11 +62,11 @@ def summarise(run, switch_for_control):
                final_train=round(float(d["train_acc"][-1]), 4),
                final_test=round(float(d["test_acc"][-1]), 4),
                energy_kj=round(float(d["energy_j"].sum()) / 1000, 3),
-               efficiency_rise_pct="", peak_marginal_after="", p99_abs_marginal_before="")
+               efficiency_rise_pct="", test_gain_after="", eff_end_over_switch="")
     if run["group"] == "long" and ref is not None and ref >= 2000:
         row["efficiency_rise_pct"] = round(100 * rise_after(run["eff"], ref), 2)
-        row["peak_marginal_after"] = "%.3g" % np.nanmax(run["meff"][ref:ref + 2000])
-        row["p99_abs_marginal_before"] = "%.3g" % np.nanpercentile(np.abs(run["meff"][1000:ref]), 99)
+        row["test_gain_after"] = round(float(smooth(d["test_acc"])[-1] - smooth(d["test_acc"])[ref]), 4)
+        row["eff_end_over_switch"] = round(float(smooth(run["eff"])[-1] / smooth(run["eff"])[ref]), 3)
     return row
 
 
@@ -130,7 +136,7 @@ def main():
         same = [r for r in rows if (r["group"], r["kind"], r["bits"]) == key]
         line = dict(group=key[0], kind=key[1], bits=key[2], seeds=len(same),
                     grokked=sum(r["grok_epoch"] != "" for r in same))
-        for field in ("final_test", "energy_kj", "efficiency_rise_pct"):
+        for field in ("final_test", "energy_kj", "efficiency_rise_pct", "test_gain_after", "eff_end_over_switch"):
             values = [float(r[field]) for r in same if r[field] != ""]
             line[field + "_mean"] = round(float(np.mean(values)), 4) if values else ""
             line[field + "_std"] = round(float(np.std(values, ddof=1)), 4) if len(values) > 1 else ""

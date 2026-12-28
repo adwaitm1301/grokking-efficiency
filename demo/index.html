@@ -20,8 +20,9 @@
 <body>
 <h1>Stop or keep training?</h1>
 <p>A small network learns addition modulo 113. It memorises the training pairs early. Would you keep paying to train it?</p>
-<p class="note"><b>Grokking here is induced on purpose</b> by switching on Orthograd (a change to the gradient) at a chosen epoch.
-It is not something that happened on its own. The curves are logs of real runs on one laptop.</p>
+<p class="note"><b>Any grokking here would be induced on purpose by Orthograd</b> (a change to the gradient), switched on at a chosen epoch.
+In these runs it raised accuracy on new pairs, but the sudden jump to full grokking did not happen within 20,000 epochs.
+The curves are logs of real runs on one laptop, and the energy readings are noisy because other programs were running.</p>
 
 <label>Run <select id="run"></select></label>
 <label>Stop at epoch <b id="epochLabel"></b></label>
@@ -111,7 +112,7 @@ function draw() {
         "Accuracy: train (blue), test (orange). Dashed line: Orthograd on");
   chart("energy", r, [{ values: r.energy, color: "#009E73" }], i, "Cumulative energy (J)");
   chart("eff", r, [{ values: r.eff, color: "#0072B2" }], i, "Efficiency (log scale)", true);
-  chart("meff", r, [{ values: r.meff, color: "#CC79A7" }], i, "Marginal efficiency (spikes mean new accuracy)");
+  chart("meff", r, [{ values: r.meff, color: "#CC79A7" }], i, "Marginal efficiency (the sharp spikes are training glitches and recoveries)");
 }
 document.querySelectorAll("input, select").forEach(e => e.addEventListener("input", draw));
 addEventListener("resize", draw);

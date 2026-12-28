@@ -61,3 +61,10 @@ gives no magnitudes).
 Only the training step is counted (forward, backward, projection, update), not test
 evaluation. The counters include whatever else the machine is doing, so energy is noisy
 and not comparable between machines. The paper does not name its tool or hardware.
+
+## Analysis choices
+
+| Detail | My value | Why |
+|---|---|---|
+| Marginal efficiency window | 200 epochs | long enough to average over per-epoch energy noise |
+| Smoothing for after-switch numbers | running median, 401 epochs | AdamW runs have short loss spikes; without smoothing, each recovery counts as a large "rise" in efficiency |
