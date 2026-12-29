@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT))
 from grokking.metrics import efficiency, grok_epoch, marginal_efficiency  # noqa: E402
 
 RES = ROOT / "results"
-NAME = re.compile(r"(short|long|leak)_(base|ortho50|ortho|const)_f(\d+)_s(\d+)$")
+NAME = re.compile(r"(short|long|leak|mnist)_(base|ortho50|ortho|const)_f(\d+)_s(\d+)$")
 WINDOW = 200  # epochs used for marginal efficiency
 
 
@@ -63,7 +63,7 @@ def summarise(run, switch_for_control):
                final_test=round(float(d["test_acc"][-1]), 4),
                energy_kj=round(float(d["energy_j"].sum()) / 1000, 3),
                efficiency_rise_pct="", test_gain_after="", eff_end_over_switch="")
-    if run["group"] == "long" and ref is not None and ref >= 2000:
+    if run["group"] in ("long", "mnist") and ref is not None and ref >= 500:
         row["efficiency_rise_pct"] = round(100 * rise_after(run["eff"], ref), 2)
         row["test_gain_after"] = round(float(smooth(d["test_acc"])[-1] - smooth(d["test_acc"])[ref]), 4)
         row["eff_end_over_switch"] = round(float(smooth(run["eff"])[-1] / smooth(run["eff"])[ref]), 3)
@@ -124,8 +124,8 @@ def main():
     runs = load()
     if not runs:
         sys.exit("no runs found")
-    switches = {(r["bits"], r["seed"]): r["switch"] for r in runs if r["group"] == "long" and r["kind"] == "ortho"}
-    rows = [summarise(r, switches.get((r["bits"], r["seed"]))) for r in runs]
+    switches = {(r["group"], r["bits"], r["seed"]): r["switch"] for r in runs if r["kind"] == "ortho"}
+    rows = [summarise(r, switches.get((r["group"], r["bits"], r["seed"]))) for r in runs]
     with open(RES / "summary.csv", "w", newline="") as f:
         writer = csv.DictWriter(f, rows[0].keys())
         writer.writeheader()
@@ -147,7 +147,7 @@ def main():
         writer.writerows(table)
 
     (RES / "plots").mkdir(exist_ok=True)
-    for group in ("short", "long"):
+    for group in ("short", "long", "mnist"):
         for bits in (16, 32, 64):
             plot(runs, group, bits)
     demo_data(runs)

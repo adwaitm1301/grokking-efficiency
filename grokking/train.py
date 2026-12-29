@@ -6,9 +6,10 @@ from pathlib import Path
 import numpy as np
 import torch
 
+from . import mnist
 from .data import make_split
 from .energy import get_meter
-from .model import make_mlp
+from .model import make_lenet, make_mlp
 from .orthograd import orthogonalize_
 
 FIELDS = ["epoch", "train_loss", "train_acc", "test_acc", "energy_j", "orthograd"]
@@ -20,7 +21,7 @@ def accuracy(logits, y, w):
 
 
 def train(epochs, seed=0, lr=1e-3, sampled=None, out=None, ortho_start=None, bits=32,
-          device="cpu", loss_constants=(), print_every=500):
+          device="cpu", loss_constants=(), print_every=500, task="modadd", data_dir=None):
     """ortho_start: first epoch that uses Orthograd (None: never).
     loss_constants: [(epoch, value)] added to the loss from that epoch on, which is
     how the paper's text describes its intervention."""
@@ -31,9 +32,13 @@ def train(epochs, seed=0, lr=1e-3, sampled=None, out=None, ortho_start=None, bit
     if device == "cpu":
         torch.set_num_threads(2)
     dtype = DTYPES[bits]
-    (xtr, ytr, wtr), (xte, yte, wte) = make_split(seed, sampled=sampled, dtype=dtype, device=device)
-    wtr = wtr.to(dtype)
-    model = make_mlp().to(device=device, dtype=dtype)
+    if task == "mnist":
+        (xtr, ytr, wtr), (xte, yte, wte) = mnist.load(data_dir, dtype=dtype, device=device)
+        model = make_lenet().to(device=device, dtype=dtype)
+    else:
+        (xtr, ytr, wtr), (xte, yte, wte) = make_split(seed, sampled=sampled, dtype=dtype, device=device)
+        wtr = wtr.to(dtype)
+        model = make_mlp().to(device=device, dtype=dtype)
     params = list(model.parameters())
     # float16: AdamW's squared gradients underflow to zero and the run blows up, so the
     # optimizer keeps a float32 master copy (the usual mixed-precision arrangement)
@@ -51,7 +56,10 @@ def train(epochs, seed=0, lr=1e-3, sampled=None, out=None, ortho_start=None, bit
         sync()
         before = meter.read()
         logits = model(xtr)
-        loss = (torch.nn.functional.cross_entropy(logits, ytr, reduction="none") * wtr).sum()
+        if task == "mnist":  # 1/20000 is too small to hold accurately as a float16 weight
+            loss = torch.nn.functional.cross_entropy(logits, ytr)
+        else:
+            loss = (torch.nn.functional.cross_entropy(logits, ytr, reduction="none") * wtr).sum()
         constant = sum(value for start, value in loss_constants if epoch >= start)
         model.zero_grad()
         (loss + constant).backward()
@@ -98,6 +106,9 @@ if __name__ == "__main__":
     ap.add_argument("--device", default="cpu")
     ap.add_argument("--loss_constants", default="", help="epoch:value pairs, e.g. 50:1e2,100:1e4")
     ap.add_argument("--out", default="results/run.csv")
+    ap.add_argument("--task", choices=["modadd", "mnist"], default="modadd")
+    ap.add_argument("--data_dir", default="/content/sample_data", help="folder with the MNIST CSVs")
     a = ap.parse_args()
     constants = [(int(e), float(v)) for e, v in (item.split(":") for item in a.loss_constants.split(",") if item)]
-    train(a.epochs, a.seed, a.lr, a.sampled, a.out, a.ortho_start, a.bits, a.device, constants)
+    train(a.epochs, a.seed, a.lr, a.sampled, a.out, a.ortho_start, a.bits, a.device, constants,
+          task=a.task, data_dir=a.data_dir)

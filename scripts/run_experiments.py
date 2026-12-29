@@ -34,13 +34,17 @@ def plan(group, bits_list):
                 base = common + ["--epochs", "20000"]
                 yield "long_base_" + tag, base
                 yield "long_ortho_" + tag, base + ["--ortho_start", str(switch_epoch(seed, bits))]
+            elif group == "mnist":  # a tenth of the paper's long schedule
+                base = common + ["--task", "mnist", "--epochs", "2000"]
+                yield "mnist_base_" + tag, base
+                yield "mnist_ortho_" + tag, base + ["--ortho_start", str(switch_epoch(seed, bits) // 10)]
             elif group == "leak" and bits == 32:
                 yield "leak_base_" + tag, common + ["--epochs", "2000", "--sampled", "100000"]
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("groups", nargs="+", choices=["short", "long", "leak"])
+    ap.add_argument("groups", nargs="+", choices=["short", "long", "leak", "mnist"])
     ap.add_argument("--bits", type=int, nargs="+", default=[32, 64])
     ap.add_argument("--device", default="cpu")
     ap.add_argument("--outdir", default="results/runs")
