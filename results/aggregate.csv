@@ -1,8 +1,12 @@
 group,kind,bits,seeds,grokked,final_test_mean,final_test_std,energy_kj_mean,energy_kj_std,efficiency_rise_pct_mean,efficiency_rise_pct_std,test_gain_after_mean,test_gain_after_std,eff_end_over_switch_mean,eff_end_over_switch_std
 leak,base,32,3,0,1.0,0.0001,2.2507,0.4406,,,,,,
 long,base,32,3,0,0.1879,0.0139,20.5787,14.899,0.0,0.0,0.0116,0.0176,0.655,0.0845
+long,base,64,1,0,0.3812,,50.42,,0.0,,0.028,,0.618,
 long,ortho,32,3,0,0.269,0.0192,15.7923,4.1206,1.38,1.2389,0.0927,0.0103,0.6993,0.1094
+long,ortho,64,1,0,0.4143,,41.138,,0.0,,0.0621,,0.554,
 short,base,32,3,0,0.0176,0.0042,0.6753,0.6951,,,,,,
-short,base,64,1,0,0.0153,,0.626,,,,,,,
+short,base,64,3,0,0.0172,0.0039,0.7747,0.3073,,,,,,
 short,const,32,3,0,0.0176,0.0042,0.2923,0.0214,,,,,,
+short,const,64,3,0,0.0172,0.0039,0.676,0.1123,,,,,,
 short,ortho50,32,3,0,0.4225,0.0758,0.3567,0.1264,,,,,,
+short,ortho50,64,3,0,0.4559,0.1992,0.7457,0.0782,,,,,,
