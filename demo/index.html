@@ -21,7 +21,7 @@
 <h1>Stop or keep training?</h1>
 <p>A small network learns addition modulo 113. It memorises the training pairs early. Would you keep paying to train it?</p>
 <p class="note"><b>Any grokking here would be induced on purpose by Orthograd</b> (a change to the gradient), switched on at a chosen epoch.
-In these runs it raised accuracy on new pairs, but the sudden jump to full grokking did not happen within 20,000 epochs.
+Only one of six such runs made the sudden jump to full grokking (float64, seed 2, shown first).
 The curves are logs of real runs on one laptop, and the energy readings are noisy because other programs were running.</p>
 
 <label>Run <select id="run"></select></label>
@@ -50,7 +50,7 @@ const $ = id => document.getElementById(id);
 const names = { base: "no Orthograd", ortho: "Orthograd switched on" };
 RUNS.forEach((r, i) => $("run").add(new Option(
   `float${r.bits}, seed ${r.seed}, ${names[r.kind]}${r.switch ? " at epoch " + r.switch : ""}`, i)));
-const firstOrtho = RUNS.findIndex(r => r.kind === "ortho");
+const firstOrtho = RUNS.findIndex(r => r.kind === "ortho" && r.bits === 64 && r.seed === 2);
 $("run").value = Math.max(firstOrtho, 0);
 
 function chart(id, run, series, i, title, log) {
